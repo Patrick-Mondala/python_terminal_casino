@@ -100,7 +100,7 @@ class Blackjack(Game):
         self.pull_dealer_card()
 
         # offer insurance for first pull ace
-        if self.get_hand_value(self.dealers_hand) == 11:
+        if self.get_hand_value(self.dealers_hand) == 11 and self.player.get_balance() >= wager // 2:
             self.offer_insurance(wager)
             if self.get_hand_value(self.dealers_hand) == 21:
                 self.display()
@@ -121,24 +121,59 @@ class Blackjack(Game):
             self.player.add_balance(result)
             display_text("Black Jack! You won $" + str(result), post_sleep_time=GAME_END_SLEEP_TIME)
             self.player.stats.blackjack_history.add_match(wager, result, "".join(self.players_hand), "".join(self.dealers_hand))
+            self.display()
+            return
 
-        while self.get_hand_value(self.players_hand) < 21:
-            clear_console()
-            self.draw_current_hands()
-            display_text("Would you like to hit? (y/n)", post_sleep_time=menu_post_sleep_time)
+        choice = 'n'
+        if self.player.get_balance() >= wager:
+            display_text("Would you like to double down? (y/n)")
             choice = input("")
 
-            if choice == 'n':
-                break
-            elif choice == 'y':
+        if choice == 'y':
+            self.player.subtract_balance(wager)
+            wager = wager * 2
+            self.draw_current_hands()
+            self.pull_player_card()
+            player_hand_value = self.get_hand_value(self.players_hand)
+            if player_hand_value > 21:
+                result = wager * -1
+                self.draw_current_hands()
+                display_text("You busted and lost $" + str(abs(result)), post_sleep_time=GAME_END_SLEEP_TIME)
+                self.player.stats.blackjack_history.add_match(wager, result, "".join(self.players_hand), "".join(self.dealers_hand))
+                self.display()
+                return
+            elif player_hand_value == 21:
+                result = wager * 2
+
                 clear_console()
                 self.draw_current_hands()
-                self.pull_player_card()
-            else:
+                self.player.add_balance(result)
+                display_text("21! You won $" + str(result), post_sleep_time=GAME_END_SLEEP_TIME)
+                self.player.stats.blackjack_history.add_match(wager, result, "".join(self.players_hand), "".join(self.dealers_hand))
+                self.display()
+                return
+        elif choice != 'n':
+            clear_console()
+            display_text("I too have big meaty claws, prohibiting me from accurately using my fingers.")
+            self.display()
+        elif choice == 'n':
+            while self.get_hand_value(self.players_hand) < 21:
                 clear_console()
-                display_text("Can't gamble", newline=False)
-                display_text(", can't type", newline=False)
-                display_text(", what can you do?")
+                self.draw_current_hands()
+                display_text("Would you like to hit? (y/n)", post_sleep_time=menu_post_sleep_time)
+                choice = input("")
+
+                if choice == 'n':
+                    break
+                elif choice == 'y':
+                    clear_console()
+                    self.draw_current_hands()
+                    self.pull_player_card()
+                else:
+                    clear_console()
+                    display_text("Can't gamble", newline=False)
+                    display_text(", can't type", newline=False)
+                    display_text(", what can you do?")
     
         player_hand_value = self.get_hand_value(self.players_hand)
 
@@ -146,6 +181,7 @@ class Blackjack(Game):
             clear_console()
             self.draw_current_hands()
             display_text("You busted and lost $" + str(wager))
+            self.player.stats.blackjack_history.add_match(wager, wager * -1, "".join(self.players_hand), "".join(self.dealers_hand))
             self.display()
             return
         else:
